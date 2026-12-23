@@ -15,10 +15,9 @@ if (isLowPerf) {
 }
 
 /* Preloader */
-window.addEventListener("load", function () {
-    setTimeout(function () {
-        document.body.classList.add("loaded");
-    }, isLowPerf ? 400 : 1500);
+// Le contenu s'affiche dès que la page est lisible, sans attendre les images
+document.addEventListener("DOMContentLoaded", function () {
+    document.body.classList.add("loaded");
 });
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -147,8 +146,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const allButton = document.querySelector('.filter-button[data-tag="all"]');
     if (allButton) allButton.classList.add('active');
 
+    // Seuls les projets principaux sont affichés au départ
+    const secondaryCount = document.querySelectorAll('.projet-secondaire').length;
+    if (projectsContainer && secondaryCount) {
+        projectsContainer.classList.add('replie');
+        const moreButton = document.createElement('button');
+        moreButton.type = 'button';
+        moreButton.className = 'cta-outline projets-plus';
+        moreButton.textContent = `Voir les ${secondaryCount} autres projets`;
+        moreButton.addEventListener('click', () => {
+            projectsContainer.classList.remove('replie');
+            document.querySelector('.projet-secondaire .projet-ouvrir')?.focus();
+        });
+        projectsContainer.insertAdjacentElement('afterend', moreButton);
+    }
+
     filterButtons.forEach(button => {
         button.addEventListener('click', () => {
+            if (projectsContainer) projectsContainer.classList.remove('replie');
             window.clearTimeout(filterFeedbackTimeout);
             window.clearTimeout(filterTransitionTimeout);
             filterButtons.forEach(b => b.classList.remove('active'));
@@ -214,25 +229,71 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         };
 
+        let lastFocused = null;
+
         projects.forEach(project => {
-            project.addEventListener('click', () => {
+            // Bouton visible : signale que la carte s'ouvre et la rend accessible au clavier
+            const info = project.querySelector('.projet-info');
+            const openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'cta projet-ouvrir';
+            openButton.textContent = 'Voir le projet';
+            openButton.setAttribute('aria-label', `Voir le projet : ${info.querySelector('h1').textContent.trim()}`);
+            info.appendChild(openButton);
+
+            project.addEventListener('click', (event) => {
+                if (event.target.closest('a')) return;
                 const details = project.querySelector('.project-details');
                 if (!details) return;
+                lastFocused = openButton;
                 projectDetailsContent.innerHTML = details.innerHTML;
                 bindZoomable(projectDetailsContent);
 
                 projectDetailsPopup.style.display = 'flex';
                 requestAnimationFrame(() => {
                     projectDetailsPopup.classList.add('show');
+                    closePopupButton.focus();
                 });
             });
         });
 
-        closePopupButton.addEventListener('click', () => {
+        const closePopup = () => {
             projectDetailsPopup.classList.remove('show');
+            projectDetailsContent.querySelectorAll('video').forEach(video => video.pause());
+            if (lastFocused) lastFocused.focus({ preventScroll: true });
             setTimeout(() => {
                 projectDetailsPopup.style.display = 'none';
             }, 400);
+        };
+
+        closePopupButton.addEventListener('click', closePopup);
+        projectDetailsPopup.addEventListener('click', (event) => {
+            if (event.target === projectDetailsPopup) closePopup();
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (!projectDetailsPopup.classList.contains('show')) return;
+            if (event.key === 'Escape') {
+                if (fullscreen && fullscreen.style.display === 'flex') {
+                    fullscreen.style.display = 'none';
+                } else {
+                    closePopup();
+                }
+            }
+            // Garde le focus dans la fenêtre tant qu'elle est ouverte
+            if (event.key === 'Tab') {
+                const focusable = Array.from(projectDetailsPopup.querySelectorAll('button, a[href], video'))
+                    .filter(element => element.offsetParent !== null);
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
         });
     }
 
@@ -345,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let setActiveTimeline;
         const buttons = timelineItems.map((item, index) => {
             const content = item.querySelector('.timeline-content');
-            const title = content?.querySelector('h2')?.textContent.trim() || `Etape ${index + 1}`;
+            const title = content?.querySelector('h2')?.textContent.trim() || `Étape ${index + 1}`;
             const text = content?.querySelector('p')?.innerHTML || '';
             const year = title.match(/\d{4}(?:\D+\d{4})?/)?.[0] || `0${index + 1}`;
 
@@ -411,20 +472,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let setActiveCompetence;
         competenceCards.forEach((card, index) => {
-            const level = card.dataset.level || '80';
-            const title = card.querySelector('h2')?.textContent.trim() || `Competence ${index + 1}`;
+            const title = card.querySelector('h2')?.textContent.trim() || `Compétence ${index + 1}`;
             const text = card.querySelector('p')?.textContent.trim() || '';
             const tags = (card.dataset.tags || '').split(',').map(tag => tag.trim()).filter(Boolean);
 
-            card.style.setProperty('--skill-level', `${level}%`);
             card.setAttribute('tabindex', '0');
             card.setAttribute('role', 'button');
-            card.setAttribute('aria-label', `${title}, niveau ${level} pour cent`);
-
-            const meter = document.createElement('div');
-            meter.className = 'skill-meter';
-            meter.innerHTML = `<span style="width: ${level}%"></span>`;
-            card.appendChild(meter);
+            card.setAttribute('aria-label', title);
 
             const tagList = document.createElement('div');
             tagList.className = 'competence-mini-tags';
@@ -450,7 +504,7 @@ document.addEventListener('DOMContentLoaded', () => {
             competenceCards.forEach((card, index) => card.classList.toggle('active-competence', index === activeIndex));
             const tags = (activeCard.dataset.skillTags || '').split('|').filter(Boolean);
             panel.innerHTML = `
-                <span class="competence-focus-label">Competence active</span>
+                <span class="competence-focus-label">Compétence active</span>
                 <h2>${activeCard.dataset.skillTitle || ''}</h2>
                 <p>${activeCard.dataset.skillText || ''}</p>
                 <div class="competence-focus-tags">${tags.map(tag => `<span>${tag}</span>`).join('')}</div>
@@ -466,7 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const toolPanel = document.createElement('div');
         toolPanel.className = 'tool-focus-panel';
         toolPanel.setAttribute('aria-live', 'polite');
-        toolPanel.innerHTML = '<span>Outil selectionne</span><strong>Survolez un outil</strong>';
+        toolPanel.innerHTML = '<span>Outil sélectionné</span><strong>Choisissez un outil</strong>';
         toolsSection.appendChild(toolPanel);
 
         toolLogos.forEach((logo, index) => {
@@ -478,7 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const activateTool = () => {
                 toolLogos.forEach(item => item.classList.remove('active-tool'));
                 logo.classList.add('active-tool');
-                toolPanel.innerHTML = `<span>Outil selectionne</span><strong>${name}</strong>`;
+                toolPanel.innerHTML = `<span>Outil sélectionné</span><strong>${name}</strong>`;
             };
 
             logo.addEventListener('mouseenter', activateTool);
@@ -554,6 +608,19 @@ document.addEventListener('DOMContentLoaded', () => {
         step.addEventListener('mouseleave', () => step.classList.remove('active-step'));
     });
 
+    // Formulaire : ouvre la messagerie du visiteur avec le message prérempli
+    // (GitHub Pages n'a pas de serveur pour envoyer un mail directement)
+    const contactForm = document.getElementById('contact-form');
+    if (contactForm) {
+        contactForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const data = new FormData(contactForm);
+            const subject = encodeURIComponent(`Contact portfolio : ${data.get('nom')}`);
+            const body = encodeURIComponent(`${data.get('message')}\n\n${data.get('nom')}\n${data.get('email')}`);
+            window.location.href = `mailto:lilianlerouxpro@gmail.com?subject=${subject}&body=${body}`;
+        });
+    }
+
     // Copy contact details directly from the contact cards
     const copyFeedback = document.createElement('div');
     copyFeedback.className = 'copy-feedback';
@@ -587,7 +654,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const text = values.join('\n');
             try {
                 await navigator.clipboard.writeText(text);
-                showCopyFeedback('Information copiee');
+                showCopyFeedback('Information copiée');
             } catch (error) {
                 showCopyFeedback('Copie indisponible');
             }
