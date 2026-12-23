@@ -4420,3 +4420,107 @@ main.project .btn-next-project:first-child img {
 		height: 44px;
 	}
 }
+
+/* ==== Corrections portfolio ==== */
+
+/* Focus visible au clavier */
+:focus-visible {
+	outline: 3px solid #fbbf77 !important;
+	outline-offset: 3px;
+}
+
+/* Projets : six projets principaux, le reste à la demande */
+.all-projets.replie .projet-secondaire {
+	display: none !important;
+}
+
+.projets-plus {
+	display: block;
+	margin: 0 auto 40px;
+	cursor: pointer;
+}
+
+#projets .projet-ouvrir {
+	margin-top: 20px;
+	align-self: flex-start;
+	cursor: pointer;
+}
+
+/* Le nom s'affiche tout de suite, sans attendre 3 secondes */
+#accueil h1,
+#accueil h1:nth-child(3) {
+	animation: none;
+	color: #fff;
+}
+
+#accueil h1 span {
+	display: none;
+}
+
+/* Blanc sur orange : contraste insuffisant */
+#contact .contact-form .cta {
+	color: #102540;
+	font-size: 1.5rem;
+}
+
+.popup-inner .project-details-content li {
+	font-size: 1.5rem;
+	line-height: 1.6;
+	margin-left: 18px;
+}
+
+/* Textes secondaires trop petits (10 à 12 px) */
+.competence-card p,
+.process-step-v p {
+	font-size: 1.4rem;
+}
+
+.competence-mini-tags span,
+.competence-focus-tags span,
+.skill-tag {
+	font-size: 1.2rem;
+}
+
+@media only screen and (max-width: 1199px) {
+	/* Le menu fermé ne doit ni élargir la page ni recevoir le focus */
+	header .nav-list ul {
+		position: fixed;
+		visibility: hidden;
+		transition: left 0.5s ease, visibility 0s linear 0.5s;
+	}
+
+	header .nav-list ul.active {
+		visibility: visible;
+		transition: left 0.5s ease, visibility 0s;
+	}
+}
+
+@media only screen and (max-width: 767px) {
+	.all-projets.default-layout {
+		width: 92%;
+		margin: 0 auto;
+		padding: 20px 0;
+	}
+
+	#projets .projet-item {
+		width: 100%;
+	}
+
+	/* Deux colonnes de 320 px sortaient de l'écran */
+	.competence-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	#competence h1.section-titre {
+		font-size: 3rem;
+	}
+
+	/* Les icônes recouvraient le texte de la frise */
+	.timeline {
+		padding-left: 52px;
+	}
+
+	.timeline-icon {
+		left: -31px;
+	}
+}
